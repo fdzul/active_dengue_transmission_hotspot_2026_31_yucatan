@@ -1,0 +1,825 @@
+---
+title: "Programa de Prevención y Control de Arbovirosis | 2026 | Yucatán"
+format: 
+  dashboard:
+    nav-buttons: [twitter, github, facebook]
+    logo: https://framework-gb.cdn.gob.mx/gobmx/img/logo_blanco.svg
+    include-in-header:
+      text: |
+        <link rel="icon" type="image/png" href="favicon.png">
+        <meta property="og:type" content="website">
+        <meta property="og:title" content="Focos de transmisión activa de dengue | Yucatán 2026">
+        <meta property="og:description" content="Programa de Prevención y Control de Arbovirosis">
+        <meta property="og:url" content="https://superb-bonbon-88c82c.netlify.app/active_dengue_transmission_hotspot_2026_31_yucatan/">
+        <meta property="og:image" content="https://superb-bonbon-88c82c.netlify.app/active_dengue_transmission_hotspot_2026_31_yucatan/preview.png">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta name="twitter:card" content="summary_large_image">
+theme: custom.scss
+resources:
+  - preview.png
+  - favicon.png
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+library(sf)
+library(magrittr)
+library(mapgl)
+load("/Users/fdzul/Documents/geocoding_mx_2026_dengue/4.RData/dengue_mx_2026.RData")
+loc1 <- c("Mérida",
+          "Kanasín",
+          "Umán",
+          "Cholul",
+          "Conkal",
+          "Caucel",
+          "Leona Vicario")
+loc2 <- "Valladolid"
+loc3 <- "Ticul"
+loc4 <- "Tizimín"
+cvegeo <- "31"
+ref_date <- as.Date("2026-12-20")
+
+# returns the map or, if the function stops, a card with the reason ####
+map_or_notice <- function(expr){
+    tryCatch({
+        m <- expr
+        # draw the leaflet maps on a canvas: the tabs open faster ####
+        if(inherits(m, "leaflet")) m$x$options$preferCanvas <- TRUE
+        m
+    }, error = function(e){
+        msg <- conditionMessage(e)
+        txt <- if(grepl("There are no geocoded cases", msg)){
+            c("Sin casos geocodificados", "No hay casos probables ni confirmados en 2026")
+        } else if(grepl("There are no cases", msg)){
+            c("Sin transmisión activa",
+              paste("No hay casos en los 28 días hasta el",
+                    format(ref_date, "%d/%m/%Y")))
+        } else if(grepl("ncol(Lab)", msg, fixed = TRUE)){
+            c("Sin cadenas de transmisión",
+              "Ningún par de casos de 2026 está a 400 m y 21 días o menos")
+        } else {
+            c("No se generó el mapa", msg)
+        }
+        htmltools::div(style = "text-align:center; padding:150px 20px;",
+                       htmltools::strong(txt[1]), htmltools::br(), txt[2])
+    })
+}
+
+```
+
+
+
+# [**Focos de Transmisión Activa**]{style="font-size:8pt"}
+
+::: panel-tabset
+
+### [**Zona Metropolitana de Mérida**]{style="color:#990000"}
+
+```{=html}
+<style>
+* {
+  box-sizing: border-box;
+}
+
+/* Contenedor principal con scroll - dos COLUMNAS */
+.responsive-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));  /* Dos COLUMNAS iguales */
+  gap: 25px;
+  margin: 20px 0;
+  max-height: 85vh;          /* Altura máxima para scroll */
+  overflow-y: auto;          /* Scroll vertical */
+  padding: 15px;
+  border: 1px solid #e0e0e0;
+  border-radius: 12px;
+  background-color: #fafafa;
+  align-items: start;
+  grid-auto-rows: max-content;  /* Cada fila mide lo que mide su mapa */
+}
+
+/* Evita que el dashboard encoja las tarjetas y se encimen las filas */
+.responsive-grid .columna,
+.responsive-grid .grid-card {
+  min-height: max-content;
+  flex: 0 0 auto;
+}
+
+/* Cada columna es un contenedor flexible que apila sus elementos */
+.columna {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Título de columna */
+.column-header {
+  font-weight: bold;
+  font-size: 1rem;
+  text-align: center;
+  padding: 8px;
+  background-color: #772953;
+  color: white;
+  border-radius: 6px;
+  margin: 0;
+}
+
+/* Estilo para cada tarjeta de mapa */
+.grid-card {
+  border: 1px solid #e0e0e0;
+  padding: 15px;
+  border-radius: 12px;
+  background: white;
+  transition: transform 0.2s, box-shadow 0.2s;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+}
+
+.grid-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+}
+
+/* Asegura que los mapas tengan tamaño consistente */
+.grid-card .html-widget,
+.grid-card iframe {
+  width: 100% !important;
+  height: 400px !important;
+  border-radius: 8px;
+}
+
+/* Mapas de ggplot2 (LGCP) */
+.grid-card img:not(.leaflet-container img) {
+  width: 100% !important;
+  height: 400px !important;
+  object-fit: contain;
+}
+
+/* Responsive: en móviles, una sola columna */
+@media (max-width: 768px) {
+  .responsive-grid {
+    grid-template-columns: 1fr;  /* Una columna en móvil */
+    max-height: 70vh;
+    gap: 15px;
+    padding: 10px;
+  }
+  .column-header {
+    font-size: 1rem;
+  }
+  .grid-card .html-widget,
+  .grid-card iframe {
+    height: 300px !important;
+  }
+}
+</style>
+```
+
+::::::::::::::::::::: responsive-grid
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con ST-DBSCAN </div>
+
+::: grid-card
+
+```{r st_dbscan_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(densnv::mp_active_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc1,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    method = "st-dbscan",
+    n_sim = 999,
+    seed = 123,
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con grafos </div>
+
+::: grid-card
+
+```{r grafos_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(densnv::mp_graph_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc1,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    area_method = "hull",
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con Knox test </div>
+
+::: grid-card
+
+```{r knox_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(denhotspots::transmission_chains_map(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc1,
+    case_status = c("Probable", "Confirmado"),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    n_sim = 999,
+    active_transmission_days = 28,
+    ref_date = ref_date,
+    map_engine = "leaflet"))
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Lattice </div>
+
+::: grid-card
+
+```{r lgcp_lattice_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc1,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "lattice",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP InlaBru </div>
+
+::: grid-card
+
+```{r lgcp_inlabru_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc1,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "inlabru",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Simpson </div>
+
+::: grid-card
+
+```{r lgcp_simpson_zona_metropolitana_de_merida,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc1,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "simpson",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+:::::::::::::::::::::
+
+
+### [**Valladolid**]{style="color:#990000"}
+
+
+::::::::::::::::::::: responsive-grid
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con ST-DBSCAN </div>
+
+::: grid-card
+
+```{r st_dbscan_valladolid,echo=FALSE}
+map_or_notice(densnv::mp_active_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc2,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    method = "st-dbscan",
+    n_sim = 999,
+    seed = 123,
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con grafos </div>
+
+::: grid-card
+
+```{r grafos_valladolid,echo=FALSE}
+map_or_notice(densnv::mp_graph_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc2,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    area_method = "hull",
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con Knox test </div>
+
+::: grid-card
+
+```{r knox_valladolid,echo=FALSE}
+map_or_notice(denhotspots::transmission_chains_map(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc2,
+    case_status = c("Probable", "Confirmado"),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    n_sim = 999,
+    active_transmission_days = 28,
+    ref_date = ref_date,
+    map_engine = "leaflet"))
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Lattice </div>
+
+::: grid-card
+
+```{r lgcp_lattice_valladolid,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc2,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "lattice",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP InlaBru </div>
+
+::: grid-card
+
+```{r lgcp_inlabru_valladolid,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc2,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "inlabru",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Simpson </div>
+
+::: grid-card
+
+```{r lgcp_simpson_valladolid,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc2,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "simpson",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+:::::::::::::::::::::
+
+
+### [**Ticul**]{style="color:#990000"}
+
+
+::::::::::::::::::::: responsive-grid
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con ST-DBSCAN </div>
+
+::: grid-card
+
+```{r st_dbscan_ticul,echo=FALSE}
+map_or_notice(densnv::mp_active_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc3,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    method = "st-dbscan",
+    n_sim = 999,
+    seed = 123,
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con grafos </div>
+
+::: grid-card
+
+```{r grafos_ticul,echo=FALSE}
+map_or_notice(densnv::mp_graph_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc3,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    area_method = "hull",
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con Knox test </div>
+
+::: grid-card
+
+```{r knox_ticul,echo=FALSE}
+map_or_notice(denhotspots::transmission_chains_map(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc3,
+    case_status = c("Probable", "Confirmado"),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    n_sim = 999,
+    active_transmission_days = 28,
+    ref_date = ref_date,
+    map_engine = "leaflet"))
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Lattice </div>
+
+::: grid-card
+
+```{r lgcp_lattice_ticul,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc3,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "lattice",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP InlaBru </div>
+
+::: grid-card
+
+```{r lgcp_inlabru_ticul,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc3,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "inlabru",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Simpson </div>
+
+::: grid-card
+
+```{r lgcp_simpson_ticul,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc3,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "simpson",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+:::::::::::::::::::::
+
+
+### [**Tizimín**]{style="color:#990000"}
+
+
+::::::::::::::::::::: responsive-grid
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con ST-DBSCAN </div>
+
+::: grid-card
+
+```{r st_dbscan_tizimin,echo=FALSE}
+map_or_notice(densnv::mp_active_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc4,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    method = "st-dbscan",
+    n_sim = 999,
+    seed = 123,
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con grafos </div>
+
+::: grid-card
+
+```{r grafos_tizimin,echo=FALSE}
+map_or_notice(densnv::mp_graph_foci(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc4,
+    case_status = c(1, 2),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    active_transmission_days = 28,
+    min_cases = 3,
+    buffer_m = 200,
+    area_method = "hull",
+    ref_date = ref_date,
+    map_engine = "leaflet",
+    print_map = FALSE)$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con Knox test </div>
+
+::: grid-card
+
+```{r knox_tizimin,echo=FALSE}
+map_or_notice(denhotspots::transmission_chains_map(
+    geocoded_dataset = z,
+    cve_edo = cvegeo,
+    locality = loc4,
+    case_status = c("Probable", "Confirmado"),
+    spatial_scale = 400,
+    temporal_scale = 21,
+    n_sim = 999,
+    active_transmission_days = 28,
+    ref_date = ref_date,
+    map_engine = "leaflet"))
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Lattice </div>
+
+::: grid-card
+
+```{r lgcp_lattice_tizimin,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc4,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "lattice",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP InlaBru </div>
+
+::: grid-card
+
+```{r lgcp_inlabru_tizimin,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc4,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "inlabru",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+<div class="columna">
+<div class="column-header"> Focos de transmisión activa con LGCP Simpson </div>
+
+::: grid-card
+
+```{r lgcp_simpson_tizimin,echo=FALSE}
+map_or_notice(denhotspots::spatial_lgcp(
+    dataset = z,
+    locality = loc4,
+    cve_edo = cvegeo,
+    longitude = "long",
+    latitude = "lat",
+    onset = "FEC_INI_SIGNOS_SINT",
+    k = 90,
+    plot = FALSE,
+    resolution = 500,
+    aproximation = "gaussian",
+    integration = "eb",
+    approach = "simpson",
+    name = "YlOrRd")$map)
+```
+
+:::
+
+</div>
+
+:::::::::::::::::::::
+
+
+:::
